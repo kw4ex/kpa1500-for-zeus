@@ -29,6 +29,10 @@ const CSS = `
 .${ROOT} *{box-sizing:border-box}
 .${ROOT} .${ROOT}__row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .${ROOT} .${ROOT}__spread{justify-content:space-between}
+/* Top line never wraps, so a TX / KEYED tag appearing does not push the display down: the title and sub line shrink instead. */
+.${ROOT} .${ROOT}__hdr{flex-wrap:nowrap;align-items:flex-start}
+.${ROOT} .${ROOT}__hdrr{flex-wrap:nowrap;flex:0 0 auto}
+.${ROOT} .${ROOT}__hdr .${ROOT}__title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .${ROOT} .${ROOT}__title{font-size:13px;font-weight:700;color:var(--fg-0);letter-spacing:.02em}
 .${ROOT} .${ROOT}__sub{font-size:12px;color:var(--fg-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .${ROOT} .${ROOT}__grow{flex:1 1 auto;min-width:0}
@@ -517,7 +521,7 @@ function makePanel(callBackend) {
     if (tuning) pills.push(h("span", { key: "u", className: c("pill warn") }, "ATU TUNING"));
     if (fault) pills.push(h("span", { key: "f", className: c("pill tx") }, "FAULT " + fault.code));
 
-    const header = h("div", { className: c("row spread") },
+    const header = h("div", { className: c("row spread hdr") },
       h("div", { className: c("grow") },
         h("div", { className: c("title") }, "Elecraft KPA1500"),
         h("div", { className: c("sub") },
@@ -525,7 +529,7 @@ function makePanel(callBackend) {
           (amp.firmware ? " · fw " + amp.firmware : "") +
           (amp.band ? " · " + amp.band : "") +
           (on && amp.antenna ? " · ANT" + amp.antenna : ""))),
-      h("div", { className: c("row") }, pills,
+      h("div", { className: c("row hdrr") }, pills,
         h("button", { className: c("b icon"), type: "button", "aria-label": "Show the small view", title: "Show the small two-line view", onClick: () => setView("mini") }, "⇕"),
         h("button", { className: c("b icon"), type: "button", "aria-label": "Help", title: "Help: how to use this panel", onClick: () => setShowHelp(true) }, "?"),
         h("button", { className: c("b icon"), type: "button", "aria-label": "Settings", title: "Settings", onClick: openSettings }, "⚙")));

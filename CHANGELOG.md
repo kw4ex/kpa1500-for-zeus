@@ -4,6 +4,7 @@ Versions of the KPA1500 feature (`com.kw4ex.zeus.kpa1500`). Newest first.
 No warranty; use at your own risk (see the README).
 
 ## 1.5.0
+- The top line no longer wraps when the TX or AMP KEYED tags appear, so the display does not move.
 - **Software key** (new, **on by default**): with amp firmware **3.07 or newer** the panel keys the amp over the network while the radio transmits (`^TX30`, renewed every 10 s, `^RX` when the radio stops, at disconnect, when switched off and at exit; `^TQ` is read back and the command sent again if the amp does not report keyed). The amp lets go by itself after 30 s if Zeus stops talking. It is held off only while Standby-on-Tune has the amp in STANDBY for a TUNE (with Standby-on-Tune off, a TUNE keys the amp like any transmission) and is never keyed by the amp's own power reading. The KEY IN cable keeps working. With older firmware (for example 3.06) nothing is sent and nothing is shown. The top line shows **AMP KEYED · NET / CABLE / CABLE+NET** when the amp itself reports that it is keyed (^TQ, firmware 3.07+), whatever keys it. Switch it off in Settings under "Key the amplifier over the network". Same behaviour as the software key in the KPA1500 SDR Bridge.
 
 ## 1.4.4
