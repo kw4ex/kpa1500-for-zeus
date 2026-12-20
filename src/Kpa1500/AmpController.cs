@@ -47,6 +47,7 @@ public sealed class AmpState
     public int? Antenna { get; set; }
     public bool? AtuInline { get; set; }
     public bool? Tuning { get; set; }
+    public int? KeyQ { get; set; }          // ^TQ (firmware 3.07+): 0 not keyed, 1 network, 2 KEY IN cable, 3 both; null = unknown
     public int? ForwardW { get; set; }
     public int? ReflectedW { get; set; }
     public int? InputW { get; set; }
@@ -70,7 +71,7 @@ public sealed class AmpState
     public void ClearTelemetry()
     {
         Operate = null; FaultCode = null; BandCode = null; Antenna = null; AtuInline = null;
-        Tuning = null; ForwardW = null; ReflectedW = null; InputW = null; DissipationW = null;
+        Tuning = null; KeyQ = null; ForwardW = null; ReflectedW = null; InputW = null; DissipationW = null;
         Swr = null; BypassSwr = null; TempC = null; Volts = null; Amps = null; Fan = null; FanMinimum = null; AmpFreqKhz = null;
     }
 }
@@ -708,6 +709,11 @@ public sealed class AmpController : IAsyncDisposable
 
         var ws = await Q(link, "WS", ct).ConfigureAwait(false);
         var os = await Q(link, "OS", ct).ConfigureAwait(false);
+        // What the amp itself says is keying it (firmware 3.07+): shown in the panel whatever keys it.
+        string? tqv = null;
+        bool fwHasKey;
+        lock (_gate) fwHasKey = KpaProtocol.HasSoftKey(_state.Firmware) == true;
+        if (fwHasKey) tqv = await Q(link, "TQ", ct).ConfigureAwait(false);
         // Fault, tuner-busy and frequency take turns (each ≈ every 3rd pass).
         var turn = FastRotation[_cycle % FastRotation.Length];
         var turnVal = await Q(link, turn, ct).ConfigureAwait(false);
@@ -746,6 +752,7 @@ public sealed class AmpController : IAsyncDisposable
             prevWl = _state.WakeOnLan;
             if (meter is { } m) { _state.ForwardW = m.Watts; _state.Swr = m.Swr; }
             if (os is not null) _state.Operate = KpaProtocol.Bool01(os);
+            if (tqv is not null) _state.KeyQ = KpaProtocol.ParseTq(tqv);
             if (fl is not null) _state.FaultCode = KpaProtocol.ParseFault(fl);
             if (tp is not null) _state.Tuning = KpaProtocol.Bool01(tp);
             if (fr is not null) { _state.AmpFreqKhz = KpaProtocol.Int(fr) is int k and > 0 ? k : null; _frFresh = true; }

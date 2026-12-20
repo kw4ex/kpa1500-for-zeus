@@ -621,6 +621,28 @@ using (var zt = new FakeTci())
     await WaitFor(() => !amp.Soft, 3);
 }
 
+
+using (var amp = new FakeAmp { Firmware = "03.07" })
+{
+    var (ctl, radio) = await KeyRig(amp, false);
+    await using var _ = ctl;
+    Check("the amp's own key state is read (not keyed = 0)", await WaitFor(() => ctl.State.KeyQ == 0, 3));
+    amp.HwKey = true;
+    Check("keyed by the cable is reported as 2 (even with the software key off)", await WaitFor(() => ctl.State.KeyQ == 2, 3));
+    amp.Soft = true;
+    Check("cable and network together are reported as 3", await WaitFor(() => ctl.State.KeyQ == 3, 3));
+    amp.HwKey = false; amp.Soft = false;
+    Check("and back to 0", await WaitFor(() => ctl.State.KeyQ == 0, 3));
+}
+
+using (var amp = new FakeAmp { Firmware = "03.06" })
+{
+    var (ctl, radio) = await KeyRig(amp, true);
+    await using var _ = ctl;
+    await Task.Delay(700);
+    Check("firmware 03.06: the amp's key state is unknown (no ^TQ is sent)", ctl.State.KeyQ is null && !amp.Received.Any(x => x == "^TQ;"));
+}
+
 using (var amp = new FakeAmp { Firmware = "03.07" })
 {
     var (ctl, radio) = await KeyRig(amp, true);

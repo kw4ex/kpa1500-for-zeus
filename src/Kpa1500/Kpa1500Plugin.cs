@@ -239,6 +239,7 @@ public sealed class Kpa1500Plugin : IZeusPlugin, IBackendPlugin
                     antenna = s.Antenna,
                     atuInline = s.AtuInline,
                     tuning = s.Tuning,
+                    keyQ = s.KeyQ,
                     forwardW = s.ForwardW,
                     reflectedW = s.ReflectedW,
                     inputW = s.InputW,

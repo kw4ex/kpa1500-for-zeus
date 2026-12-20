@@ -504,9 +504,15 @@ function makePanel(callBackend) {
       tci.connected ? (tci.tune ? "TCI TUNE" : "TCI") : "TCI WAIT"));
     if (on && amp.operate != null && !cfg.ctlOperate) pills.push(h("span", { key: "o", className: c("pill " + (amp.operate ? "acc" : "")) }, amp.operate ? "OPERATE" : "STANDBY"));
     const sk = status.softKey;
-    if (sk && sk.enabled && sk.firmwareOk !== false) pills.push(h("span", { key: "sk", className: c("pill " + (sk.keyed ? "ok" : "")),
-      title: sk.note || (sk.keyed ? "The amp is keyed over the network (^TX)" + (sk.tq != null ? " - amp reports key state " + sk.tq : "") : "Software key on: the amp is keyed over the network while the radio transmits") },
-      sk.keyed ? "KEYED" : "SOFT KEY"));
+    // What the amp itself reports (^TQ, firmware 3.07+): 1 network, 2 KEY IN cable, 3 both. Shown whatever keys the amp.
+    const kq = status.amp && status.amp.keyQ;
+    if (kq === 1 || kq === 2 || kq === 3)
+      pills.push(h("span", { key: "kq", className: c("pill ok"), title: "The amplifier reports that it is keyed to transmit: " + (kq === 1 ? "by the network key command (^TX)" : kq === 2 ? "by the KEY IN cable" : "by the KEY IN cable and the network key command") },
+        "AMP KEYED \u00b7 " + (kq === 1 ? "NET" : kq === 2 ? "CABLE" : "CABLE+NET")));
+    else if (sk && sk.enabled && sk.firmwareOk !== false)
+      pills.push(h("span", { key: "sk", className: c("pill"),
+        title: sk.note || (sk.keyed ? "The key command was sent; the amp does not report keyed (yet)" : "Software key on: the amp is keyed over the network while the radio transmits") },
+        sk.keyed ? "KEY SENT" : "SOFT KEY"));
     if (tx) pills.push(h("span", { key: "t", className: c("pill tx") }, "TX"));
     if (tuning) pills.push(h("span", { key: "u", className: c("pill warn") }, "ATU TUNING"));
     if (fault) pills.push(h("span", { key: "f", className: c("pill tx") }, "FAULT " + fault.code));
