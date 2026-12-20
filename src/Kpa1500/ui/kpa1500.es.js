@@ -1211,7 +1211,10 @@ function Settings(p) {
 
     h("div", { className: c("glab") }, "Key the amplifier over the network (software key)"),
     h("div", { className: c("checks") },
-      Check(draft, setDraft, "softKey", "Key the amp with a network command while the radio transmits (used only with amp firmware 3.07 or newer; default: on)")),
+      p.softKey && p.softKey.firmwareOk === false
+        ? h("label", { className: c("chk"), key: "softKey" }, h("input", { type: "checkbox", checked: false, disabled: true }),
+            "Key the amp with a network command while the radio transmits (OFF: this amp's firmware is older than 3.07)")
+        : Check(draft, setDraft, "softKey", "Key the amp with a network command while the radio transmits (used only with amp firmware 3.07 or newer; default: on)")),
     h("div", { className: c("muted"), role: "note" },
       "Off = only the KEY IN cable keys the amp. On (the default) = this panel also keys the amp with the ^TX command, and lets go with ^RX when the radio stops; the amp lets go by itself after 30 seconds if this panel stops talking. " +
       "The cable keeps working too. Read the Help topic first: the amp needs about 5 ms of key before power arrives, so test with a dummy load and low power."),

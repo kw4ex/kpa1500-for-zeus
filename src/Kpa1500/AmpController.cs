@@ -383,7 +383,7 @@ public sealed class AmpController : IAsyncDisposable
         get
         {
             bool en; string? fw;
-            lock (_gate) { en = _cfg.SoftKey; fw = _state.Firmware; }
+            lock (_gate) { fw = _state.Firmware; en = _cfg.SoftKey && KpaProtocol.HasSoftKey(fw) != false; }   // older firmware: shown as OFF
             return (en, _keySent, _keyTq, KpaProtocol.HasSoftKey(fw), _keyNote);
         }
     }

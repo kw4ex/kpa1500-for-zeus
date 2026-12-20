@@ -583,7 +583,7 @@ using (var amp = new FakeAmp { Firmware = "03.06" })
     await using var _ = ctl;
     radio.SetMox(true);
     await Task.Delay(700);
-    Check("firmware 03.06 with the option on (the default): nothing is sent, no warning", amp.TxCount == 0 && ctl.SoftKeyState.FirmwareOk == false && ctl.SoftKeyState.Note == "");
+    Check("firmware 03.06: the software key shows as OFF, nothing is sent, no warning", amp.TxCount == 0 && ctl.SoftKeyState.FirmwareOk == false && ctl.SoftKeyState.Note == "" && !ctl.SoftKeyState.Enabled);
 }
 
 using (var amp = new FakeAmp { Firmware = "03.07" })
