@@ -33,7 +33,7 @@ public sealed class PluginConfig
     public bool ConfirmPowerOn { get; set; }
 
     // ── software key (amp firmware 3.07+): key the amp over the network while the radio transmits ──
-    public bool SoftKey { get; set; }                     // off by default: the hardware KEY IN line is the proven way
+    public bool SoftKey { get; set; } = true;             // on by default; only used when the amp has firmware 3.07+, the KEY IN cable keeps working
 
     // ── standby on tune ──
     public bool StandbyOnTune { get; set; } = true;       // master switch

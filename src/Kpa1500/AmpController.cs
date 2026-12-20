@@ -434,7 +434,7 @@ public sealed class AmpController : IAsyncDisposable
 
         string note;
         if (!cfg.SoftKey) note = "";
-        else if (fwOk == false) note = "Software key is on, but the amp firmware is older than 3.07 - nothing is sent. The KEY IN line is the only key.";
+        else if (fwOk == false) note = "";   // older firmware: stay quiet, the KEY IN line is the only key (the panel explains in Settings)
         else if (fwOk is null) note = "Software key is on; waiting to read the amp's firmware.";
         else if (hold && RadioTx()) note = "Software key held off during TUNE / ATU tuning.";
         else note = "";

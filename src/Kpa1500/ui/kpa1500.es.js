@@ -504,10 +504,9 @@ function makePanel(callBackend) {
       tci.connected ? (tci.tune ? "TCI TUNE" : "TCI") : "TCI WAIT"));
     if (on && amp.operate != null && !cfg.ctlOperate) pills.push(h("span", { key: "o", className: c("pill " + (amp.operate ? "acc" : "")) }, amp.operate ? "OPERATE" : "STANDBY"));
     const sk = status.softKey;
-    if (sk && sk.enabled) pills.push(h("span", { key: "sk", className: c("pill " + (sk.firmwareOk === false ? "warn" : sk.keyed ? "ok" : "")),
-      title: sk.firmwareOk === false ? "Software key is on, but the amp firmware is older than 3.07: nothing is sent"
-        : sk.note || (sk.keyed ? "The amp is keyed over the network (^TX)" + (sk.tq != null ? " - amp reports key state " + sk.tq : "") : "Software key on: the amp is keyed over the network while the radio transmits") },
-      sk.firmwareOk === false ? "KEY FW?" : sk.keyed ? "KEYED" : "SOFT KEY"));
+    if (sk && sk.enabled && sk.firmwareOk !== false) pills.push(h("span", { key: "sk", className: c("pill " + (sk.keyed ? "ok" : "")),
+      title: sk.note || (sk.keyed ? "The amp is keyed over the network (^TX)" + (sk.tq != null ? " - amp reports key state " + sk.tq : "") : "Software key on: the amp is keyed over the network while the radio transmits") },
+      sk.keyed ? "KEYED" : "SOFT KEY"));
     if (tx) pills.push(h("span", { key: "t", className: c("pill tx") }, "TX"));
     if (tuning) pills.push(h("span", { key: "u", className: c("pill warn") }, "ATU TUNING"));
     if (fault) pills.push(h("span", { key: "f", className: c("pill tx") }, "FAULT " + fault.code));
@@ -772,7 +771,7 @@ const HELP = [
     ["tip", "FlexRadio: with \"My radio is\" set to \"A FlexRadio\", the panel also listens to the Flex itself for TUNE and transmit. For best results still turn on Use Zeus TCI and use the Flex TCI port that Zeus shows (normally 40002)."]]},
 
   { title: "Software key: keying the amp over the network (optional)", blocks: [
-    ["p", "Amp firmware 3.07 or newer can be keyed by a network command, so the KEY IN cable is not strictly needed. This option is off by default. Switch it on in ⚙ Settings under \"Key the amplifier over the network\"."],
+    ["p", "Amp firmware 3.07 or newer can be keyed by a network command, so the KEY IN cable is not strictly needed. This option is on by default and is used only when the amp reports firmware 3.07 or newer; with older firmware nothing is sent. You can switch it off in ⚙ Settings under \"Key the amplifier over the network\"."],
     ["ul", [
       "While the radio transmits (Zeus, or a FlexRadio read directly), the panel sends ^TX30 to the amp, renews it every 10 seconds, and sends ^RX the moment the radio stops, when you switch the option off, when you disconnect and when Zeus closes.",
       "It reads the amp's key state (^TQ) and sends again if the amp does not report keyed. A KEYED tag on the top line shows it is working.",
@@ -1212,12 +1211,12 @@ function Settings(p) {
 
     h("div", { className: c("glab") }, "Key the amplifier over the network (software key)"),
     h("div", { className: c("checks") },
-      Check(draft, setDraft, "softKey", "Key the amp with a network command while the radio transmits (needs amp firmware 3.07 or newer; default: off)")),
+      Check(draft, setDraft, "softKey", "Key the amp with a network command while the radio transmits (used only with amp firmware 3.07 or newer; default: on)")),
     h("div", { className: c("muted"), role: "note" },
-      "Off = only the KEY IN cable keys the amp (the proven way). On = this panel also keys the amp with the ^TX command, and lets go with ^RX when the radio stops; the amp lets go by itself after 30 seconds if this panel stops talking. " +
+      "Off = only the KEY IN cable keys the amp. On (the default) = this panel also keys the amp with the ^TX command, and lets go with ^RX when the radio stops; the amp lets go by itself after 30 seconds if this panel stops talking. " +
       "The cable keeps working too. Read the Help topic first: the amp needs about 5 ms of key before power arrives, so test with a dummy load and low power."),
-    p.softKey && p.softKey.enabled ? h("div", { key: "sknote", className: c(p.softKey.firmwareOk === false ? "err" : "muted"), role: "status" },
-      p.softKey.firmwareOk === false ? "The amp's firmware is older than 3.07, so nothing is sent."
+    p.softKey && p.softKey.enabled ? h("div", { key: "sknote", className: c("muted"), role: "status" },
+      p.softKey.firmwareOk === false ? "This amp's firmware is older than 3.07, so the software key is not used: the KEY IN cable keys the amp."
         : p.softKey.note || (p.softKey.keyed ? "Keyed over the network now" + (p.softKey.tq != null ? " (amp reports " + p.softKey.tq + ")." : ".") : "Waiting for the radio to transmit.")) : null,
 
     h("div", { className: c("glab") }, "No antenna? check"),

@@ -496,7 +496,7 @@ Check("refusal text says why, and is empty when allowed",
 Check("^TX is formatted with a two-digit time out, ^RX fixed, ^TQ read",
     KpaProtocol.KeyOn(30) == "^TX30;" && KpaProtocol.KeyOn(5) == "^TX05;" && KpaProtocol.KeyOff == "^RX;" &&
     KpaProtocol.ParseTq("2") == 2 && KpaProtocol.ParseTq("") is null && KpaProtocol.ParseTq("9") is null);
-Check("the software key is off by default", new PluginConfig().SoftKey == false && PluginConfig.Sanitize(new PluginConfig()).SoftKey == false);
+Check("the software key is on by default", new PluginConfig().SoftKey && PluginConfig.Sanitize(new PluginConfig()).SoftKey);
 
 // helper: an amp + a pretend Zeus radio, with the key switched on or off
 async Task<(AmpController ctl, FakeRadio radio)> KeyRig(FakeAmp amp, bool softKey, FakeTci? tci = null)
@@ -555,6 +555,20 @@ using (var amp = new FakeAmp { Firmware = "03.07" })
 
 using (var amp = new FakeAmp { Firmware = "03.07" })
 {
+    // a plain default configuration, nothing about the software key set: it keys
+    var radio = new FakeRadio();
+    await using var ctl = new AmpController(NullLogger.Instance, new EventLog(500));
+    ctl.AttachRadio(radio);
+    ctl.Start(PluginConfig.Sanitize(new PluginConfig { Host = "127.0.0.1", NetPort = amp.Port, PollMs = 50, StandbyOnTune = false, AutoTuneDetect = false }));
+    await WaitFor(() => ctl.State.Firmware == "03.07", 6);
+    radio.SetMox(true);
+    Check("default settings on firmware 03.07: the amp is keyed without any setting", await WaitFor(() => amp.Soft, 2));
+    radio.SetMox(false);
+    await WaitFor(() => !amp.Soft, 2);
+}
+
+using (var amp = new FakeAmp { Firmware = "03.07" })
+{
     var (ctl, radio) = await KeyRig(amp, false);
     await using var _ = ctl;
     radio.SetMox(true);
@@ -569,7 +583,7 @@ using (var amp = new FakeAmp { Firmware = "03.06" })
     await using var _ = ctl;
     radio.SetMox(true);
     await Task.Delay(700);
-    Check("firmware 03.06 with the option on: nothing is sent, the panel says so", amp.TxCount == 0 && ctl.SoftKeyState.FirmwareOk == false && ctl.SoftKeyState.Note.Contains("older than 3.07"));
+    Check("firmware 03.06 with the option on (the default): nothing is sent, no warning", amp.TxCount == 0 && ctl.SoftKeyState.FirmwareOk == false && ctl.SoftKeyState.Note == "");
 }
 
 using (var amp = new FakeAmp { Firmware = "03.07" })
