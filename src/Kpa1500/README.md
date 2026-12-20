@@ -32,6 +32,7 @@ as a panel inside Zeus. It is the Zeus successor to the
   choose one of several FlexRadios found on the network (kept by serial
   number). It only listens; it never changes the radio. The default, *Any
   radio*, behaves as before.
+- **Software key.** With amp firmware 3.07 or newer (on by default; with older firmware it does nothing) the panel keys the amp over the network while the radio transmits, as the KPA1500 SDR Bridge does. The KEY IN cable keeps working. Test with a dummy load and low power first: the amp needs about 5 ms of key before power arrives. Switch off in Settings.
 - **"No antenna?" warning.** Warns when the receive level on a band falls below
   a limit (learned per band, or typed). With a FlexRadio it needs TCI on the
   Flex TCI port Zeus shows (normally 40002).

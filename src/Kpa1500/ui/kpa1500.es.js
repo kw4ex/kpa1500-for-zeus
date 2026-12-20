@@ -29,6 +29,12 @@ const CSS = `
 .${ROOT} *{box-sizing:border-box}
 .${ROOT} .${ROOT}__row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 .${ROOT} .${ROOT}__spread{justify-content:space-between}
+/* Top line never wraps, so a TX / KEYED tag appearing does not push the display down: the title and sub line shrink instead. */
+.${ROOT} .${ROOT}__hdr{flex-wrap:nowrap;align-items:flex-start}
+.${ROOT} .${ROOT}__hdrr{flex-wrap:nowrap;flex:0 0 auto}
+.${ROOT} .${ROOT}__hdr .${ROOT}__title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.${ROOT} .${ROOT}__hdrbox{display:flex;flex-direction:column;gap:2px;min-width:0}
+.${ROOT} .${ROOT}__hdrbox .${ROOT}__hdr{align-items:center;min-height:22px}
 .${ROOT} .${ROOT}__title{font-size:13px;font-weight:700;color:var(--fg-0);letter-spacing:.02em}
 .${ROOT} .${ROOT}__sub{font-size:12px;color:var(--fg-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .${ROOT} .${ROOT}__grow{flex:1 1 auto;min-width:0}
@@ -503,22 +509,36 @@ function makePanel(callBackend) {
       title: tci.connected ? "TCI connected to Zeus at " + tci.target : "TCI not connected: " + (tci.error || "connecting to " + tci.target) },
       tci.connected ? (tci.tune ? "TCI TUNE" : "TCI") : "TCI WAIT"));
     if (on && amp.operate != null && !cfg.ctlOperate) pills.push(h("span", { key: "o", className: c("pill " + (amp.operate ? "acc" : "")) }, amp.operate ? "OPERATE" : "STANDBY"));
+    const sk = status.softKey;
+    // What the amp itself reports (^TQ, firmware 3.07+): 1 network, 2 KEY IN cable, 3 both. Shown whatever keys the amp.
+    const kq = status.amp && status.amp.keyQ;
+    if (kq === 1 || kq === 2 || kq === 3)
+      pills.push(h("span", { key: "kq", className: c("pill ok"), title: "The amplifier reports that it is keyed to transmit: " + (kq === 1 ? "by the network key command (^TX)" : kq === 2 ? "by the KEY IN cable" : "by the KEY IN cable and the network key command") },
+        "AMP KEYED \u00b7 " + (kq === 1 ? "NET" : kq === 2 ? "CABLE" : "CABLE+NET")));
+    else if (sk && sk.enabled && sk.firmwareOk !== false)
+      pills.push(h("span", { key: "sk", className: c("pill"),
+        title: sk.note || (sk.keyed ? "The key command was sent; the amp does not report keyed (yet)" : "Software key on: the amp is keyed over the network while the radio transmits") },
+        sk.keyed ? "KEY SENT" : "SOFT KEY"));
     if (tx) pills.push(h("span", { key: "t", className: c("pill tx") }, "TX"));
     if (tuning) pills.push(h("span", { key: "u", className: c("pill warn") }, "ATU TUNING"));
     if (fault) pills.push(h("span", { key: "f", className: c("pill tx") }, "FAULT " + fault.code));
 
-    const header = h("div", { className: c("row spread") },
-      h("div", { className: c("grow") },
-        h("div", { className: c("title") }, "Elecraft KPA1500"),
-        h("div", { className: c("sub") },
+    // Two stable lines, so a TX / AMP KEYED tag appearing never changes the height:
+    //   line 1: title + the three buttons      line 2: version, address, band ... + the tags (right)
+    const header = h("div", { className: c("hdrbox") },
+      h("div", { className: c("row spread hdr") },
+        h("div", { className: c("title grow") }, "Elecraft KPA1500"),
+        h("div", { className: c("row hdrr") },
+          h("button", { className: c("b icon"), type: "button", "aria-label": "Show the small view", title: "Show the small two-line view", onClick: () => setView("mini") }, "⇕"),
+          h("button", { className: c("b icon"), type: "button", "aria-label": "Help", title: "Help: how to use this panel", onClick: () => setShowHelp(true) }, "?"),
+          h("button", { className: c("b icon"), type: "button", "aria-label": "Settings", title: "Settings", onClick: openSettings }, "⚙"))),
+      h("div", { className: c("row hdr") },
+        h("div", { className: c("sub grow") },
           "KW4EX v" + (status.version || "?") + " · " + (conn.target || "no connection set") +
           (amp.firmware ? " · fw " + amp.firmware : "") +
           (amp.band ? " · " + amp.band : "") +
-          (on && amp.antenna ? " · ANT" + amp.antenna : ""))),
-      h("div", { className: c("row") }, pills,
-        h("button", { className: c("b icon"), type: "button", "aria-label": "Show the small view", title: "Show the small two-line view", onClick: () => setView("mini") }, "⇕"),
-        h("button", { className: c("b icon"), type: "button", "aria-label": "Help", title: "Help: how to use this panel", onClick: () => setShowHelp(true) }, "?"),
-        h("button", { className: c("b icon"), type: "button", "aria-label": "Settings", title: "Settings", onClick: openSettings }, "⚙")));
+          (on && amp.antenna ? " · ANT" + amp.antenna : "")),
+        h("div", { className: c("row hdrr") }, pills)));
 
     const banners = [];
     if (!connected) {
@@ -667,7 +687,7 @@ function makePanel(callBackend) {
             h("button", { type: "button", className: c("b"), onClick: () => setConfirm(null) }, "Cancel"))));
     } else if (showSettings && draft) {
       overlay = h("div", { className: c("overlay"), style: { alignItems: "flex-start", overflow: "auto" } },
-        Settings({ draft, setDraft, ports, saveErr, connected, busy, found, mac: amp.mac, callBackend, tciStatus: tci, flexStatus: status.flex, webStatus: status.web, webNote, onOpenWeb: openWeb,
+        Settings({ draft, setDraft, ports, saveErr, connected, busy, found, mac: amp.mac, callBackend, tciStatus: tci, flexStatus: status.flex, softKey: status.softKey, webStatus: status.web, webNote, onOpenWeb: openWeb,
           onFind: async () => {
             setFound({ searching: true });
             try { setFound(await call(callBackend, "POST", "/discover")); }
@@ -765,6 +785,17 @@ const HELP = [
       "A green TCI tag appears on the top line. If it says TCI WAIT, the line in Settings tells you why. Usually TCI is still off in Zeus, or the port number is different."]],
     ["p", "A ⚠ on the TUNE STBY button means Zeus TCI is not connected, so the button cannot do its job yet."],
     ["tip", "FlexRadio: with \"My radio is\" set to \"A FlexRadio\", the panel also listens to the Flex itself for TUNE and transmit. For best results still turn on Use Zeus TCI and use the Flex TCI port that Zeus shows (normally 40002)."]]},
+
+  { title: "Software key: keying the amp over the network (optional)", blocks: [
+    ["p", "Amp firmware 3.07 or newer can be keyed by a network command, so the KEY IN cable is not strictly needed. This option is on by default and is used only when the amp reports firmware 3.07 or newer; with older firmware nothing is sent. You can switch it off in ⚙ Settings under \"Key the amplifier over the network\"."],
+    ["ul", [
+      "While the radio transmits (Zeus, or a FlexRadio read directly), the panel sends ^TX30 to the amp, renews it every 10 seconds, and sends ^RX the moment the radio stops, when you switch the option off, when you disconnect and when Zeus closes.",
+      "It reads the amp's key state (^TQ) and sends again if the amp does not report keyed. A KEYED tag on the top line shows it is working.",
+      "Safety net: ^TX30 makes the amp let go by itself after 30 seconds if this panel stops talking (a crash, a network failure). The amp's RESET button also cancels it.",
+      "The KEY IN cable keeps working. The amp is keyed if either one asks.",
+      "The amp's own power reading never keys it, and the key is held off only while Standby-on-Tune has the amp in STANDBY for a TUNE. With Standby-on-Tune off, a TUNE keys the amp like any other transmission.",
+      "If the amp reports firmware older than 3.07 the panel refuses to switch it on and says why. Check the firmware on the top line."]],
+    ["warn", "Timing: the amp needs about 5 ms of key before power arrives. This panel learns that the radio is transmitting from Zeus, then the command travels over the network. If power reaches the amp before it is keyed, its relays can switch with power on them. A KEY IN cable from the radio is keyed before power by the radio's own sequencing. So test with a dummy load and low power first, watch for KEYED on the top line before the amp shows power, and keep the cable connected until you are sure. If your radio program can delay power after PTT, use it. A TUNE that starts inside Zeus is already transmitting when this panel hears of it, so for TUNE keep the cable connected."]]},
 
   { title: "\"No antenna?\" warning (optional)", blocks: [
     ["p", "If the receive level on a band drops below a limit, it usually means no antenna is connected, and the panel shows a warning. It can also hold the amp in STANDBY. It needs TCI (see above). With a FlexRadio selected, use the Flex TCI port that Zeus shows (normally 40002)."],
@@ -880,6 +911,11 @@ export function helpPageHtml(version) {
 
 function HelpView(p) {
   const [note, setNote] = useState(null);
+  useEffect(() => {
+    const k = (e) => { if (e.key === "Escape") p.onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
   const page = () => helpPageHtml(p.version);
   const openPage = async () => {
     setNote(null);
@@ -919,8 +955,9 @@ function HelpView(p) {
   };
   return h("div", { className: c("overlay"), style: { alignItems: "flex-start", overflow: "auto" } },
     h("div", { className: c("card"), role: "dialog", "aria-modal": "true", "aria-label": "KPA1500 help", style: { maxWidth: "620px", width: "100%" } },
-      h("div", { className: c("row spread") }, h("h3", null, "KPA1500 help"),
-        h("button", { type: "button", className: c("b"), onClick: p.onClose, autoFocus: true }, "Close")),
+      h("div", { className: c("row spread"), style: { position: "sticky", top: 0, zIndex: 5, background: "var(--bg-1, #fff)", padding: "4px 0", borderBottom: "1px solid var(--line, #ccc)" } },
+        h("h3", { style: { margin: 0 } }, "KPA1500 help"),
+        h("button", { type: "button", className: c("b acc"), onClick: p.onClose, autoFocus: true, title: "Close the help and go back to the panel (Esc)" }, "← Back to the panel")),
       h("div", { className: c("row") },
         h("button", { type: "button", className: c("b"), onClick: openPage }, "Open this help in my web browser"),
         h("button", { type: "button", className: c("b"), onClick: openPanel }, "Open the panel in my web browser"),
@@ -928,7 +965,7 @@ function HelpView(p) {
       note ? h("div", { className: c("muted"), role: "status" }, note) : null,
       HELP.map((s, i) => h("details", { key: i, className: c("hsec"), open: !!s.open },
         h("summary", null, s.title), s.blocks.map((b, j) => helpBlock(b, j)))),
-      h("div", { className: c("btns") }, h("button", { type: "button", className: c("b"), onClick: p.onClose }, "Close"))));
+      h("div", { className: c("btns") }, h("button", { type: "button", className: c("b acc"), onClick: p.onClose }, "← Back to the panel"))));
 }
 
 // Live per-band limits for the "No antenna?" check, inside Settings.
@@ -1193,6 +1230,19 @@ function Settings(p) {
           : "TCI status: not connected — " + (p.tciStatus.error || "trying " + p.tciStatus.target + "…") +
             ". In Zeus's settings turn TCI on and use the same port here (Zeus's default is 40001)."),
     ] : null,
+
+    h("div", { className: c("glab") }, "Key the amplifier over the network (software key)"),
+    h("div", { className: c("checks") },
+      p.softKey && p.softKey.firmwareOk === false
+        ? h("label", { className: c("chk"), key: "softKey" }, h("input", { type: "checkbox", checked: false, disabled: true }),
+            "Key the amp with a network command while the radio transmits (OFF: this amp's firmware is older than 3.07)")
+        : Check(draft, setDraft, "softKey", "Key the amp with a network command while the radio transmits (used only with amp firmware 3.07 or newer; default: on)")),
+    h("div", { className: c("muted"), role: "note" },
+      "Off = only the KEY IN cable keys the amp. On (the default) = this panel also keys the amp with the ^TX command, and lets go with ^RX when the radio stops; the amp lets go by itself after 30 seconds if this panel stops talking. " +
+      "The cable keeps working too. Read the Help topic first: the amp needs about 5 ms of key before power arrives, so test with a dummy load and low power."),
+    p.softKey && p.softKey.enabled ? h("div", { key: "sknote", className: c("muted"), role: "status" },
+      p.softKey.firmwareOk === false ? "This amp's firmware is older than 3.07, so the software key is not used: the KEY IN cable keys the amp."
+        : p.softKey.note || (p.softKey.keyed ? "Keyed over the network now" + (p.softKey.tq != null ? " (amp reports " + p.softKey.tq + ")." : ".") : "Waiting for the radio to transmit.")) : null,
 
     h("div", { className: c("glab") }, "No antenna? check"),
     h("div", { className: c("checks") },
