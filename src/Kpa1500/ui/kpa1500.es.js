@@ -33,6 +33,8 @@ const CSS = `
 .${ROOT} .${ROOT}__hdr{flex-wrap:nowrap;align-items:flex-start}
 .${ROOT} .${ROOT}__hdrr{flex-wrap:nowrap;flex:0 0 auto}
 .${ROOT} .${ROOT}__hdr .${ROOT}__title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.${ROOT} .${ROOT}__hdrbox{display:flex;flex-direction:column;gap:2px;min-width:0}
+.${ROOT} .${ROOT}__hdrbox .${ROOT}__hdr{align-items:center;min-height:22px}
 .${ROOT} .${ROOT}__title{font-size:13px;font-weight:700;color:var(--fg-0);letter-spacing:.02em}
 .${ROOT} .${ROOT}__sub{font-size:12px;color:var(--fg-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .${ROOT} .${ROOT}__grow{flex:1 1 auto;min-width:0}
@@ -521,18 +523,22 @@ function makePanel(callBackend) {
     if (tuning) pills.push(h("span", { key: "u", className: c("pill warn") }, "ATU TUNING"));
     if (fault) pills.push(h("span", { key: "f", className: c("pill tx") }, "FAULT " + fault.code));
 
-    const header = h("div", { className: c("row spread hdr") },
-      h("div", { className: c("grow") },
-        h("div", { className: c("title") }, "Elecraft KPA1500"),
-        h("div", { className: c("sub") },
+    // Two stable lines, so a TX / AMP KEYED tag appearing never changes the height:
+    //   line 1: title + the three buttons      line 2: version, address, band ... + the tags (right)
+    const header = h("div", { className: c("hdrbox") },
+      h("div", { className: c("row spread hdr") },
+        h("div", { className: c("title grow") }, "Elecraft KPA1500"),
+        h("div", { className: c("row hdrr") },
+          h("button", { className: c("b icon"), type: "button", "aria-label": "Show the small view", title: "Show the small two-line view", onClick: () => setView("mini") }, "⇕"),
+          h("button", { className: c("b icon"), type: "button", "aria-label": "Help", title: "Help: how to use this panel", onClick: () => setShowHelp(true) }, "?"),
+          h("button", { className: c("b icon"), type: "button", "aria-label": "Settings", title: "Settings", onClick: openSettings }, "⚙"))),
+      h("div", { className: c("row hdr") },
+        h("div", { className: c("sub grow") },
           "KW4EX v" + (status.version || "?") + " · " + (conn.target || "no connection set") +
           (amp.firmware ? " · fw " + amp.firmware : "") +
           (amp.band ? " · " + amp.band : "") +
-          (on && amp.antenna ? " · ANT" + amp.antenna : ""))),
-      h("div", { className: c("row hdrr") }, pills,
-        h("button", { className: c("b icon"), type: "button", "aria-label": "Show the small view", title: "Show the small two-line view", onClick: () => setView("mini") }, "⇕"),
-        h("button", { className: c("b icon"), type: "button", "aria-label": "Help", title: "Help: how to use this panel", onClick: () => setShowHelp(true) }, "?"),
-        h("button", { className: c("b icon"), type: "button", "aria-label": "Settings", title: "Settings", onClick: openSettings }, "⚙")));
+          (on && amp.antenna ? " · ANT" + amp.antenna : "")),
+        h("div", { className: c("row hdrr") }, pills)));
 
     const banners = [];
     if (!connected) {
@@ -905,6 +911,11 @@ export function helpPageHtml(version) {
 
 function HelpView(p) {
   const [note, setNote] = useState(null);
+  useEffect(() => {
+    const k = (e) => { if (e.key === "Escape") p.onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
   const page = () => helpPageHtml(p.version);
   const openPage = async () => {
     setNote(null);
@@ -944,8 +955,9 @@ function HelpView(p) {
   };
   return h("div", { className: c("overlay"), style: { alignItems: "flex-start", overflow: "auto" } },
     h("div", { className: c("card"), role: "dialog", "aria-modal": "true", "aria-label": "KPA1500 help", style: { maxWidth: "620px", width: "100%" } },
-      h("div", { className: c("row spread") }, h("h3", null, "KPA1500 help"),
-        h("button", { type: "button", className: c("b"), onClick: p.onClose, autoFocus: true }, "Close")),
+      h("div", { className: c("row spread"), style: { position: "sticky", top: 0, zIndex: 5, background: "var(--bg-1, #fff)", padding: "4px 0", borderBottom: "1px solid var(--line, #ccc)" } },
+        h("h3", { style: { margin: 0 } }, "KPA1500 help"),
+        h("button", { type: "button", className: c("b acc"), onClick: p.onClose, autoFocus: true, title: "Close the help and go back to the panel (Esc)" }, "← Back to the panel")),
       h("div", { className: c("row") },
         h("button", { type: "button", className: c("b"), onClick: openPage }, "Open this help in my web browser"),
         h("button", { type: "button", className: c("b"), onClick: openPanel }, "Open the panel in my web browser"),
@@ -953,7 +965,7 @@ function HelpView(p) {
       note ? h("div", { className: c("muted"), role: "status" }, note) : null,
       HELP.map((s, i) => h("details", { key: i, className: c("hsec"), open: !!s.open },
         h("summary", null, s.title), s.blocks.map((b, j) => helpBlock(b, j)))),
-      h("div", { className: c("btns") }, h("button", { type: "button", className: c("b"), onClick: p.onClose }, "Close"))));
+      h("div", { className: c("btns") }, h("button", { type: "button", className: c("b acc"), onClick: p.onClose }, "← Back to the panel"))));
 }
 
 // Live per-band limits for the "No antenna?" check, inside Settings.

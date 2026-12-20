@@ -743,7 +743,7 @@ public sealed class AmpController : IAsyncDisposable
             if (needWl) wl = await Q(link, "WL", ct).ConfigureAwait(false);
         }
 
-        string? prevFault, learnedMac = null;
+        string? prevFault, learnedMac = null, tqLog = null;
         bool? prevOperate, prevWl;
         lock (_gate)
         {
@@ -752,7 +752,7 @@ public sealed class AmpController : IAsyncDisposable
             prevWl = _state.WakeOnLan;
             if (meter is { } m) { _state.ForwardW = m.Watts; _state.Swr = m.Swr; }
             if (os is not null) _state.Operate = KpaProtocol.Bool01(os);
-            if (tqv is not null) _state.KeyQ = KpaProtocol.ParseTq(tqv);
+            if (tqv is not null) { var kq = KpaProtocol.ParseTq(tqv); if (kq != _state.KeyQ) tqLog = $"Amp key state (^TQ) is now {(kq?.ToString() ?? "unreadable")} (amp answered \"{tqv.Trim()}\")."; _state.KeyQ = kq; }
             if (fl is not null) _state.FaultCode = KpaProtocol.ParseFault(fl);
             if (tp is not null) _state.Tuning = KpaProtocol.Bool01(tp);
             if (fr is not null) { _state.AmpFreqKhz = KpaProtocol.Int(fr) is int k and > 0 ? k : null; _frFresh = true; }
@@ -785,6 +785,7 @@ public sealed class AmpController : IAsyncDisposable
             }
             if (wl is not null) _state.WakeOnLan = KpaProtocol.Bool01(wl);
         }
+        if (tqLog is not null) Note("info", tqLog);
 
         if (learnedMac is not null)
         {
