@@ -574,7 +574,7 @@ using (var amp = new FakeAmp { Firmware = "03.07" })
     radio.SetMox(true);
     await Task.Delay(700);
     radio.SetMox(false);
-    Check("software key off: no ^TX or ^RX is ever sent", amp.TxCount == 0 && amp.RxCount == 0 && !amp.Received.Any(x => x.StartsWith("^TX") || x == "^RX;" || x == "^TQ;"));
+    Check("software key off: no ^TX or ^RX is ever sent (only ^TQ is read, for the display)", amp.TxCount == 0 && amp.RxCount == 0 && !amp.Received.Any(x => x.StartsWith("^TX") || x == "^RX;"));
 }
 
 using (var amp = new FakeAmp { Firmware = "03.06" })
