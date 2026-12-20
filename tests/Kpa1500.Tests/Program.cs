@@ -499,7 +499,7 @@ Check("^TX is formatted with a two-digit time out, ^RX fixed, ^TQ read",
 Check("the software key is on by default", new PluginConfig().SoftKey && PluginConfig.Sanitize(new PluginConfig()).SoftKey);
 
 // helper: an amp + a pretend Zeus radio, with the key switched on or off
-async Task<(AmpController ctl, FakeRadio radio)> KeyRig(FakeAmp amp, bool softKey, FakeTci? tci = null)
+async Task<(AmpController ctl, FakeRadio radio)> KeyRig(FakeAmp amp, bool softKey, FakeTci? tci = null, bool standbyOnTune = false)
 {
     var radio = new FakeRadio();
     var ctl = new AmpController(NullLogger.Instance, new EventLog(500));
@@ -508,8 +508,8 @@ async Task<(AmpController ctl, FakeRadio radio)> KeyRig(FakeAmp amp, bool softKe
     ctl.Start(PluginConfig.Sanitize(new PluginConfig
     {
         Host = "127.0.0.1", NetPort = amp.Port, PollMs = 50, SoftKey = softKey,
-        StandbyOnTune = false, AutoTuneDetect = false,
-        TciEnabled = tci is not null, TciHost = "localhost", TciPort = tci?.Port ?? 40001,
+        StandbyOnTune = standbyOnTune, AutoTuneDetect = false,
+        TciEnabled = tci is not null || standbyOnTune, TciHost = "localhost", TciPort = tci?.Port ?? 40001,
     }));
     await WaitFor(() => ctl.State.Firmware == amp.Firmware, 6);
     return (ctl, radio);
@@ -600,12 +600,25 @@ using (var amp = new FakeAmp { Firmware = "03.07" })
 using (var zt = new FakeTci())
 {
     zt.TunOn = true;
-    var (ctl, radio) = await KeyRig(amp, true, zt);
+    var (ctl, radio) = await KeyRig(amp, true, zt, standbyOnTune: true);
     await using var _ = ctl;
     await WaitFor(() => ctl.Tci.Connected, 6);
     radio.SetMox(true);
     await Task.Delay(1500);
-    Check("during a TUNE the software key is held off", !amp.Soft && !ctl.SoftKeyState.Sent);
+    Check("TUNE with Standby-on-Tune on: the software key is held off", !amp.Soft && !ctl.SoftKeyState.Sent);
+}
+
+using (var amp = new FakeAmp { Firmware = "03.07" })
+using (var zt = new FakeTci())
+{
+    zt.TunOn = true;
+    var (ctl, radio) = await KeyRig(amp, true, zt, standbyOnTune: false);
+    await using var _ = ctl;
+    await WaitFor(() => ctl.Tci.Connected, 6);
+    radio.SetMox(true);
+    Check("TUNE with Standby-on-Tune off: the amp is keyed like any transmission", await WaitFor(() => amp.Soft, 3));
+    radio.SetMox(false);
+    await WaitFor(() => !amp.Soft, 3);
 }
 
 using (var amp = new FakeAmp { Firmware = "03.07" })

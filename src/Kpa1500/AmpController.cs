@@ -371,7 +371,7 @@ public sealed class AmpController : IAsyncDisposable
     // ── software key: ^TX / ^RX / ^TQ (amp firmware 3.07+) ─────────────────
     // Off by default. While the RADIO says it transmits (Zeus MOX, Zeus TCI, FlexRadio), key the amp over the
     // network: ^TX30 (the amp lets go by itself after 30 s), renewed every 10 s, ^RX when the radio stops. The
-    // amp's own forward-power reading never keys it. It is held off during a tune and while Standby-on-Tune is
+    // amp's own forward-power reading never keys it. It is held off only while Standby-on-Tune is
     // working, as in the KPA1500 SDR Bridge. The KEY IN cable keeps working too: either one keys the amp.
 
     /// <summary>Radio-reported transmit (no amp readings), for keying.</summary>
@@ -417,26 +417,27 @@ public sealed class AmpController : IAsyncDisposable
 
     private async Task KeyStepAsync(CancellationToken ct)
     {
-        PluginConfig cfg; bool? fwOk; bool? operate; bool power, tuningAtu; bool holdTune;
+        PluginConfig cfg; bool? fwOk; bool? operate; bool power; bool holdTune;
         lock (_gate)
         {
             cfg = _cfg;
             fwOk = KpaProtocol.HasSoftKey(_state.Firmware);
             operate = _state.Operate;
             power = _state.Power == "on";
-            tuningAtu = _state.Tuning == true;
             holdTune = _tune.Phase != TunePhase.Idle;
         }
         var link = _link;
         var linkOk = link is { IsAlive: true };
-        var hold = holdTune || tuningAtu || TuneSignal(cfg);
+        // As in the bridge: only when Standby-on-Tune is on (the amp goes to STANDBY for the TUNE, so there is nothing to key).
+        // With Standby-on-Tune off, a TUNE carrier keys the amp like any other transmission.
+        var hold = cfg.StandbyOnTune && (holdTune || TuneSignal(cfg));
         var want = cfg.SoftKey && linkOk && power && fwOk == true && operate != false && !hold && RadioTx();
 
         string note;
         if (!cfg.SoftKey) note = "";
         else if (fwOk == false) note = "";   // older firmware: stay quiet, the KEY IN line is the only key (the panel explains in Settings)
         else if (fwOk is null) note = "Software key is on; waiting to read the amp's firmware.";
-        else if (hold && RadioTx()) note = "Software key held off during TUNE / ATU tuning.";
+        else if (hold && RadioTx()) note = "Software key held off during TUNE (Standby-on-Tune has the amp in STANDBY).";
         else note = "";
         _keyNote = note;
 
@@ -469,7 +470,7 @@ public sealed class AmpController : IAsyncDisposable
         }
         else if (_keySent)
         {
-            await KeyReleaseAsync(link!, cfg.SoftKey ? (RadioTx() ? "held off for TUNE / ATU tuning or amp not in OPERATE" : "radio stopped transmitting") : "switched off", ct).ConfigureAwait(false);
+            await KeyReleaseAsync(link!, cfg.SoftKey ? (RadioTx() ? "held off for TUNE with Standby-on-Tune, or amp not in OPERATE" : "radio stopped transmitting") : "switched off", ct).ConfigureAwait(false);
         }
     }
 
